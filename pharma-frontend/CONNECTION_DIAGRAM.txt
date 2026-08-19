@@ -1,0 +1,336 @@
+================================================================================
+                    BACKEND CONNECTION DIAGRAM
+================================================================================
+
+WHERE TO CONNECT
+════════════════════════════════════════════════════════════════════════════
+
+File: src/Api/productApi.js
+Line: 2
+
+const BASE_URL = "http://localhost:8080/api/products";
+                 ↑
+                 └─── YOUR BACKEND URL HERE
+
+================================================================================
+CONNECTION FLOW
+════════════════════════════════════════════════════════════════════════════
+
+React Frontend (Port 5173)
+        ↓
+    Admin Panel
+    (src/pages/AdminPanel.jsx)
+        ↓
+    productApi.js
+    (src/Api/productApi.js)
+        ↓
+    HTTP Request
+    (GET, POST, PUT, DELETE)
+        ↓
+Spring Boot Backend (Port 8080)
+        ↓
+    ProductController
+    (/api/products)
+        ↓
+    ProductService
+        ↓
+    Database
+    (MySQL/PostgreSQL)
+
+================================================================================
+FILE STRUCTURE
+════════════════════════════════════════════════════════════════════════════
+
+React Frontend:
+├── src/
+│   ├── Api/
+│   │   └── productApi.js ← ALL BACKEND CALLS HERE
+│   ├── pages/
+│   │   └── AdminPanel.jsx ← USES productApi.js
+│   └── ...
+
+Spring Boot Backend:
+├── src/main/java/com/pharmaproject/
+│   ├── config/
+│   │   └── CorsConfig.java ← ADD THIS FILE
+│   ├── controller/
+│   │   └── ProductController.java ← ALREADY EXISTS
+│   ├── service/
+│   │   └── ProductService.java ← ALREADY EXISTS
+│   └── ...
+
+================================================================================
+STEP-BY-STEP CONNECTION
+════════════════════════════════════════════════════════════════════════════
+
+STEP 1: Add CORS to Spring Boot
+────────────────────────────────
+
+Create: src/main/java/com/pharmaproject/config/CorsConfig.java
+
+@Configuration
+public class CorsConfig implements WebMvcConfigurer {
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/api/**")
+                .allowedOrigins("http://localhost:5173")
+                .allowedMethods("GET", "POST", "PUT", "DELETE")
+                .allowedHeaders("*")
+                .allowCredentials(true);
+    }
+}
+
+STEP 2: Start Spring Boot Backend
+──────────────────────────────────
+
+Terminal 1:
+$ mvn spring-boot:run
+
+Output:
+Tomcat started on port(s): 8080
+
+STEP 3: Start React Frontend
+─────────────────────────────
+
+Terminal 2:
+$ npm run dev
+
+Output:
+Local: http://localhost:5173/
+
+STEP 4: Test Connection
+────────────────────────
+
+1. Open http://localhost:5173
+2. Click ⚙️ Admin
+3. Click ➕ Add New Product
+4. Fill form
+5. Click "Add Product"
+6. Product appears in table ✅
+
+================================================================================
+API CALLS MADE BY FRONTEND
+════════════════════════════════════════════════════════════════════════════
+
+When you click "Add Product":
+────────────────────────────
+
+AdminPanel.jsx
+    ↓
+handleSave()
+    ↓
+createProduct(productData)
+    ↓
+fetch(BASE_URL, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(productData)
+})
+    ↓
+POST http://localhost:8080/api/products
+    ↓
+Spring Boot ProductController.createproduct()
+    ↓
+Database INSERT
+    ↓
+Response back to frontend
+    ↓
+Products table updates
+
+================================================================================
+BACKEND ENDPOINTS USED
+════════════════════════════════════════════════════════════════════════════
+
+GET /api/products
+   Called by: fetchProducts()
+   When: Admin panel loads
+   Returns: List of all products
+
+POST /api/products
+   Called by: createProduct(data)
+   When: User clicks "Add Product"
+   Sends: Product data
+   Returns: Created product
+
+PUT /api/products/{id}
+   Called by: updateProduct(id, data)
+   When: User clicks "Update Product"
+   Sends: Updated product data
+   Returns: Updated product
+
+DELETE /api/products/{id}
+   Called by: deleteProduct(id)
+   When: User clicks "Delete" and confirms
+   Returns: Success/failure
+
+================================================================================
+EXAMPLE: ADD PRODUCT FLOW
+════════════════════════════════════════════════════════════════════════════
+
+User Action:
+1. Click ➕ Add New Product
+2. Fill form:
+   - Name: "Cough Syrup"
+   - Category: "COLD_COUGH"
+   - Price: 120
+   - Stock: 50
+   - Description: "Effective cough relief"
+3. Click "Add Product"
+
+Frontend Code:
+handleSave() in AdminPanel.jsx
+    ↓
+createProduct({
+  name: "Cough Syrup",
+  category: "COLD_COUGH",
+  price: 120,
+  stock: 50,
+  description: "Effective cough relief",
+  imageUrl: "..."
+})
+    ↓
+fetch("http://localhost:8080/api/products", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(productData)
+})
+
+Backend Processing:
+POST /api/products
+    ↓
+ProductController.createproduct(productDto)
+    ↓
+ProductService.createproduct(productDto)
+    ↓
+productRepository.save(product)
+    ↓
+Database INSERT
+
+Response:
+{
+  "id": 1,
+  "name": "Cough Syrup",
+  "category": "COLD_COUGH",
+  "price": 120.0,
+  "stock": 50,
+  "description": "Effective cough relief",
+  "imageUrl": "..."
+}
+
+Frontend Update:
+loadProducts()
+    ↓
+fetchProducts()
+    ↓
+GET /api/products
+    ↓
+Products table updates with new product
+
+User Sees:
+✅ New product in admin panel table
+
+================================================================================
+IMPORTANT FILES
+════════════════════════════════════════════════════════════════════════════
+
+Frontend:
+✅ src/Api/productApi.js
+   - Contains all API functions
+   - BASE_URL = "http://localhost:8080/api/products"
+   - Functions: fetchProducts, createProduct, updateProduct, deleteProduct
+
+✅ src/pages/AdminPanel.jsx
+   - Uses productApi.js functions
+   - Handles form and table display
+   - Calls API functions on user actions
+
+Backend:
+✅ CorsConfig.java (CREATE THIS)
+   - Enables CORS for frontend
+   - Allows requests from http://localhost:5173
+
+✅ ProductController.java (ALREADY EXISTS)
+   - Has all endpoints
+   - POST, GET, PUT, DELETE
+
+✅ ProductService.java (ALREADY EXISTS)
+   - Business logic
+   - Database operations
+
+================================================================================
+TROUBLESHOOTING
+════════════════════════════════════════════════════════════════════════════
+
+Problem: "Failed to fetch products"
+Solution:
+1. Check backend is running (mvn spring-boot:run)
+2. Check port 8080 is available
+3. Check BASE_URL in productApi.js is correct
+
+Problem: "CORS policy: No 'Access-Control-Allow-Origin' header"
+Solution:
+1. Add CorsConfig.java to Spring Boot
+2. Restart backend
+3. Refresh browser
+
+Problem: "Failed to save product"
+Solution:
+1. Check all required fields are filled
+2. Check category enum value is correct
+3. Check backend logs for error
+
+Problem: Products not showing
+Solution:
+1. Check database has products
+2. Test API with Postman: GET http://localhost:8080/api/products
+3. Check browser console (F12) for errors
+
+================================================================================
+QUICK CHECKLIST
+════════════════════════════════════════════════════════════════════════════
+
+Backend Setup:
+☐ Create CorsConfig.java
+☐ Add to: src/main/java/com/pharmaproject/config/
+☐ Start backend: mvn spring-boot:run
+☐ Check: Tomcat started on port 8080
+
+Frontend Setup:
+☐ productApi.js exists: src/Api/productApi.js
+☐ BASE_URL = "http://localhost:8080/api/products"
+☐ AdminPanel.jsx imports productApi.js
+☐ Start frontend: npm run dev
+☐ Check: http://localhost:5173 opens
+
+Testing:
+☐ Backend running on 8080
+☐ Frontend running on 5173
+☐ CORS enabled
+☐ Can add product
+☐ Can edit product
+☐ Can delete product
+☐ Data appears in database
+
+================================================================================
+SUMMARY
+════════════════════════════════════════════════════════════════════════════
+
+WHERE TO CONNECT:
+File: src/Api/productApi.js
+Line: const BASE_URL = "http://localhost:8080/api/products";
+
+HOW TO CONNECT:
+1. Add CorsConfig.java to Spring Boot
+2. Start backend: mvn spring-boot:run
+3. Start frontend: npm run dev
+4. Test admin panel
+
+WHAT HAPPENS:
+Frontend → productApi.js → HTTP Request → Spring Boot → Database
+
+RESULT:
+✅ Full CRUD operations working
+✅ Admin panel connected to backend
+✅ Products saved to database
+
+================================================================================
